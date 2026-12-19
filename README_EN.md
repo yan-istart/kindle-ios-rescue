@@ -118,6 +118,28 @@ Auto-swipes through the book, reads lossless `pageDetails` text & UTF-8 byte off
 
 ---
 
+## Support
+
+If this tool helped you, you are welcome to buy me a coffee. Donations are voluntary and do not affect usage or issue support.
+
+<table>
+  <tr>
+    <th align="center">微信</th>
+    <th align="center">支付宝</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="./docs/sponsor/wechat.png" alt="微信" width="180" /></td>
+    <td align="center"><img src="./docs/sponsor/alipay.png" alt="支付宝" width="180" /></td>
+  </tr>
+</table>
+
+- QQ: 410561938
+- Email: 410561938@qq.com
+- Please file usage questions in [Issues](https://github.com/yan-istart/kindle-ios-rescue/issues)
+- Details: [SUPPORT.md](./SUPPORT.md)
+
+---
+
 ## Disclaimer & License
 
 This project is intended solely for **personal offline backup and migration** of your own reading notes, library metadata, and personal documents. Respect copyright laws and do not redistribute copyrighted book text. Not affiliated with Amazon or Kindle.

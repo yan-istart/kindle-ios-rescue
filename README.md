@@ -236,6 +236,28 @@ Kindle iOS App 对 `Library/eBooks/` 目录下的书体文件设置了 `NSURLIsE
 
 ---
 
+## 支持与交流
+
+如果这个工具帮到了你，欢迎自愿请我喝杯咖啡。打赏完全自愿，不影响功能使用和问题反馈。
+
+<table>
+  <tr>
+    <th align="center">微信</th>
+    <th align="center">支付宝</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="./docs/sponsor/wechat.png" alt="微信" width="180" /></td>
+    <td align="center"><img src="./docs/sponsor/alipay.png" alt="支付宝" width="180" /></td>
+  </tr>
+</table>
+
+- QQ：410561938
+- 邮箱：410561938@qq.com
+- 使用问题请优先提交 [Issues](https://github.com/yan-istart/kindle-ios-rescue/issues)
+- 更多说明见 [SUPPORT.md](./SUPPORT.md)
+
+---
+
 ## 声明与许可
 
 - 本项目仅用于帮助用户**离线备份和迁移自己合法拥有的个人读书笔记、书目清单与个人文档**，请尊重版权，勿将导出的受版权保护内容用于商业或公开传播。
