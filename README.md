@@ -1,55 +1,37 @@
 # kindle-ios-rescue
 
-> **离线无损抢救 iPhone / iPad 上 Kindle App 的书单、全部高亮笔记、个人批注与电子书正文**
->
-> 零 OCR · 突破 10% 导出限制 · 无需越狱 · 支持离线/停服账号（专为亚马逊中国 Kindle 停服后的数据迁移设计）
+用 USB 把 iPhone / iPad 上 Kindle App 里的**书单、全部高亮笔记、个人批注和电子书正文**导出到电脑。适合这些情况：
+
+- 亚马逊中国 Kindle 停服后，要把读书数据迁出来
+- Kindle App 自带「导出笔记本」被出版商 **10% 上限**截断
+- 个人文档（邮件推送的书）在笔记本里看不到高亮原文
+
+需要 macOS，以及用 USB 连接的 iPhone / iPad。Windows 和 Linux 目前不能跑这套 USB 导出。
+
+零 OCR · 无需越狱 · 全程本机离线 · 不修改手机里的 Kindle 数据
 
 [English Documentation (README_EN.md)](./README_EN.md)
 
----
+## 先选你要的结果
 
-## 为什么需要这个工具？
+| 你想得到什么 | 最少要跑的命令 | 需要开发者模式 | 需要 Xcode |
+| --- | --- | :---: | :---: |
+| 完整书单、收藏夹、高亮位置 | `backup` → `export-db` | 否 | 否 |
+| 某一本书的完整高亮原文 | 上面两步后，在手机打开该书笔记本，再跑 `dump-notebook` | 是 | 否 |
+| 全部已下载书籍的完整高亮 | `backup` → `export-db` → `auto` | 是 | 是 |
+| 个人文档高亮，或整本书纯文本 | 打开该书后跑 `dump-pages` | 是 | 是 |
 
-当亚马逊中国 Kindle 云端服务关闭（或账号无法再同步、换机前想完整迁移读书笔记）时，**仅靠 iPhone 上自带的 Kindle App 导出功能会踩到三个死胡同**：
+第一次成功的标志：`./kindle_export/books_catalog.md` 里出现你的书单。完整高亮原文在 `notes_full_markdown/`。
 
-1. **10% 出版商导出上限（Clipping Limit）**：Kindle App 内置的「导出笔记本」一旦达到某本书 10% 的字数上限就会截断后续所有高亮，几百条笔记只能导出一半。
-2. **个人文档（PDOC / MOBI7）笔记本不显示原文**：很多通过邮箱推送的个人电子书，在 Kindle App 笔记本里只显示「点按以查看电子书中的标注」，连内置导出 HTML 里都没有高亮文字。
-3. **SQLite 备份里很多高亮没有原文**：iOS 本地备份能拿到 Kindle 的 `BookData.sqlite` 和 `AnnotationStorage`，但新版 Kindle 对大多数已购书籍只存了字符位置偏移（`ZRAWSTART` / `ZRAWEND`），并不存摘录原文；且电子书本体被标记了“排除备份”。
+## 你会得到哪些文件
 
-**`kindle-ios-rescue`** 通过三条互补的纯原生技术路径彻底解决以上所有问题：
+导出目录默认是 `./kindle_export/`：
 
-| 对比维度 | Kindle App 内置导出 | 截图 + OCR | **kindle-ios-rescue（本工具）** |
-| :--- | :---: | :---: | :---: |
-| 突破 10% 出版商导出限制 | ❌ 被截断 | ✅ | ✅ **100% 完整无截断** |
-| 文字准确度 | 100% | ~95%（易错别字/漏标点） | ✅ **100% 原始 Unicode（零 OCR）** |
-| 支持亚马逊中国停服后纯离线 | 部分（依赖邮件） | ✅ | ✅ **全程 USB 本地离线** |
-| 支持个人文档（PDOC）占位符高亮 | ❌ 导出为空 | 需手动逐条点开 | ✅ **自动翻页 + 字节偏移精准还原** |
-| 导出完整书单/作者/收藏夹/购买时间 | ❌ | ❌ | ✅ **CSV + Markdown 一键全量导出** |
-| 导出整书无损纯文本 | ❌ | 极慢 | ✅ **XCUITest `pageDetails` 逐页直采** |
-| 是否需要越狱 | 不需要 | 不需要 | **不需要** |
-
----
-
-## 工作原理
-
-```text
-iPhone (Kindle iOS App, USB)
-  │
-  ├─ 1. backup ──────► pymobiledevice3 过滤备份（仅抓 com.amazon.Lassen 沙盒，跳过照片/其他 App）
-  │                       └─► 自动解包 Manifest.db -> extracted_sandbox/
-  │
-  ├─ 2. export-db ───► 解析 BookData.sqlite (NSKeyedArchiver) + AnnotationStorage + KSDK DB
-  │                       └─► books_catalog.csv/md + notes_all.csv/json + 数据库自带原文的 notes/*.md
-  │
-  ├─ 3. dump-notebook ► iOS 原生 AccessibilityAudit (axAuditDaemon) 直采前台 Kindle 笔记本
-  │                       └─► 100% 无损原文 + 章节标题 + 颜色 + 页码/位置 + 个人笔记（突破 10% 限制）
-  │
-  ├─ 4. dump-pages ──► Xcode XCUITest 自动左滑翻页，读取阅读页 `pageDetails` 无障碍节点
-  │                       ├─► 还原无损整书纯文本 -> books_text/<书名>__<ASIN>.md
-  │                       └─► 按 AnnotationStorage 的 UTF-8 字节偏移精准切片 -> notes_full_markdown/*.md
-  │
-  └─ 5. auto ────────► 全自动混合调度：XCUITest 自动搜书/按精确 ASIN 开书开笔记本 + 无障碍树直采
-```
+- `books_catalog.csv` / `books_catalog.md`：书名、作者、收藏夹、购买时间和高亮统计
+- `notes_all.csv` / `notes_all.json`：全部高亮、笔记、书签明细
+- `notes/*.md`：数据库里已经带原文的笔记
+- `notes_full_markdown/*.md`：补全后的完整高亮
+- `books_text/*.md`：整本书纯文本（仅 `dump-pages`）
 
 ---
 
@@ -58,16 +40,22 @@ iPhone (Kindle iOS App, USB)
 - **电脑**：macOS（推荐 macOS 13+，Apple Silicon / Intel 均可）
 - **Python**：3.10 及以上（推荐使用 [`uv`](https://docs.astral.sh/uv/)）
 - **手机**：已通过 USB 数据线连接的 iPhone / iPad（已点击「信任此电脑」）
-- **iPhone 开启开发者模式**（仅步骤 3–5 需要）：
+- **iPhone 开启开发者模式**（仅补全高亮原文、自动翻页时需要）：
   `设置` → `隐私与安全性` → `开发者模式` → 开启并重启手机
-- **Xcode**（仅 `auto` 全自动批量 / `dump-pages` 个人文档自动翻页需要；手动开笔记本用 `dump-notebook` 时**不需要 Xcode**）：
+- **Xcode**（仅 `auto` 全自动批量 / `dump-pages` 自动翻页需要；手动开笔记本用 `dump-notebook` 时**不需要 Xcode**）：
   在 App Store 安装 Xcode，并在 `Xcode → Settings → Accounts` 登录任意**免费 Apple ID** 即可自动生成个人开发签名证书（无需付费开发者账号）。
 
 ---
 
 ## 安装
 
-推荐使用 `uv`（或标准 `pip`）：
+推荐使用 `uv`（或标准 `pip`）。如果终端提示找不到 `uv`，先安装：
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+安装后重新打开终端，再确认 `uv --version` 能输出版本号。
 
 ```bash
 git clone https://github.com/yan-istart/kindle-ios-rescue.git
@@ -83,6 +71,8 @@ source .venv/bin/activate
 pip install -e .
 kindle-ios-rescue --help
 ```
+
+下文命令默认已经能直接运行 `kindle-ios-rescue`。如果使用 `uv`，把命令写成 `uv run kindle-ios-rescue ...`。
 
 ---
 
@@ -204,6 +194,51 @@ kindle-ios-rescue dump-pages \
 
 ---
 
+## 为什么需要这个工具？
+
+当亚马逊中国 Kindle 云端服务关闭（或账号无法再同步、换机前想完整迁移读书笔记）时，**仅靠 iPhone 上自带的 Kindle App 导出功能会踩到三个死胡同**：
+
+1. **10% 出版商导出上限（Clipping Limit）**：Kindle App 内置的「导出笔记本」一旦达到某本书 10% 的字数上限就会截断后续所有高亮，几百条笔记只能导出一半。
+2. **个人文档（PDOC / MOBI7）笔记本不显示原文**：很多通过邮箱推送的个人电子书，在 Kindle App 笔记本里只显示「点按以查看电子书中的标注」，连内置导出 HTML 里都没有高亮文字。
+3. **SQLite 备份里很多高亮没有原文**：iOS 本地备份能拿到 Kindle 的 `BookData.sqlite` 和 `AnnotationStorage`，但新版 Kindle 对大多数已购书籍只存了字符位置偏移（`ZRAWSTART` / `ZRAWEND`），并不存摘录原文；且电子书本体被标记了“排除备份”。
+
+**`kindle-ios-rescue`** 通过三条互补的纯原生技术路径彻底解决以上所有问题：
+
+| 对比维度 | Kindle App 内置导出 | 截图 + OCR | **kindle-ios-rescue（本工具）** |
+| :--- | :---: | :---: | :---: |
+| 突破 10% 出版商导出限制 | ❌ 被截断 | ✅ | ✅ **100% 完整无截断** |
+| 文字准确度 | 100% | ~95%（易错别字/漏标点） | ✅ **100% 原始 Unicode（零 OCR）** |
+| 支持亚马逊中国停服后纯离线 | 部分（依赖邮件） | ✅ | ✅ **全程 USB 本地离线** |
+| 支持个人文档（PDOC）占位符高亮 | ❌ 导出为空 | 需手动逐条点开 | ✅ **自动翻页 + 字节偏移精准还原** |
+| 导出完整书单/作者/收藏夹/购买时间 | ❌ | ❌ | ✅ **CSV + Markdown 一键全量导出** |
+| 导出整书无损纯文本 | ❌ | 极慢 | ✅ **XCUITest `pageDetails` 逐页直采** |
+| 是否需要越狱 | 不需要 | 不需要 | **不需要** |
+
+---
+
+## 工作原理
+
+```text
+iPhone (Kindle iOS App, USB)
+  │
+  ├─ 1. backup ──────► pymobiledevice3 过滤备份（仅抓 com.amazon.Lassen 沙盒，跳过照片/其他 App）
+  │                       └─► 自动解包 Manifest.db -> extracted_sandbox/
+  │
+  ├─ 2. export-db ───► 解析 BookData.sqlite (NSKeyedArchiver) + AnnotationStorage + KSDK DB
+  │                       └─► books_catalog.csv/md + notes_all.csv/json + 数据库自带原文的 notes/*.md
+  │
+  ├─ 3. dump-notebook ► iOS 原生 AccessibilityAudit (axAuditDaemon) 直采前台 Kindle 笔记本
+  │                       └─► 100% 无损原文 + 章节标题 + 颜色 + 页码/位置 + 个人笔记（突破 10% 限制）
+  │
+  ├─ 4. dump-pages ──► Xcode XCUITest 自动左滑翻页，读取阅读页 `pageDetails` 无障碍节点
+  │                       ├─► 还原无损整书纯文本 -> books_text/<书名>__<ASIN>.md
+  │                       └─► 按 AnnotationStorage 的 UTF-8 字节偏移精准切片 -> notes_full_markdown/*.md
+  │
+  └─ 5. auto ────────► 全自动混合调度：XCUITest 自动搜书/按精确 ASIN 开书开笔记本 + 无障碍树直采
+```
+
+---
+
 ## 常见问题（FAQ）
 
 <details>
@@ -232,6 +267,24 @@ Kindle iOS App 对 `Library/eBooks/` 目录下的书体文件设置了 `NSURLIsE
 <summary><b>4. 这个工具会修改或删除我手机上的 Kindle 数据吗？</b></summary>
 
 不会。`backup` 为只读备份，`dump-notebook` 为只读无障碍遍历，`dump-pages` / `auto` 仅执行搜索、打开笔记本和翻页手势，不写入、不删除、不修改任何 Kindle 书籍与笔记数据。
+</details>
+
+<details>
+<summary><b>5. doctor 提示没有检测到 iPhone？</b></summary>
+
+确认数据线已连接、手机已解锁，并在手机上点过「信任此电脑」。仍失败时换一根线或换一个 USB 口后再跑 `kindle-ios-rescue doctor`。
+</details>
+
+<details>
+<summary><b>6. Finder 里开启了加密本地备份怎么办？</b></summary>
+
+先在 Finder 中临时取消「加密本地备份」，再执行 `backup`。备份完成后再按你原来的习惯恢复该选项。
+</details>
+
+<details>
+<summary><b>7. dump-notebook 没有采到高亮？</b></summary>
+
+确认 iPhone 已打开开发者模式，并且 Kindle 停在目标书的「笔记本」页面，然后再运行命令。`--asin` 可选，主要用于输出文件名；ASIN 可以在 `books_catalog.md` 里查。
 </details>
 
 ---

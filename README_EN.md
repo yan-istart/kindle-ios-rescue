@@ -1,32 +1,37 @@
 # kindle-ios-rescue
 
-> **Offline, lossless USB rescue tool for Kindle iOS library catalogs, highlights, personal notes, and full book text.**
->
-> Zero OCR · Bypasses the 10% publisher clipping limit · No jailbreak required · Works completely offline (ideal after regional Kindle shutdowns such as Amazon China).
+Export the **library catalog, highlights, personal notes, and book text** from the Kindle iOS app to your Mac over USB. Use it when:
+
+- Amazon China Kindle services have shut down and you need a local copy
+- Kindle's built-in notebook export is cut off by the publisher **10% clipping limit**
+- Personal documents show placeholders instead of highlight text
+
+This tool needs macOS and an iPhone or iPad connected over USB. It does not run on Windows or Linux.
+
+Zero OCR · No jailbreak · Fully offline · Does not modify Kindle data on the phone
 
 [中文文档 (README.md)](./README.md)
 
----
+## Choose the result you want
 
-## Why This Tool?
+| Goal | Minimum commands | Developer Mode | Xcode |
+| --- | --- | :---: | :---: |
+| Full catalog, collections, highlight positions | `backup` → `export-db` | No | No |
+| Complete highlight text for one book | After the two steps above, open that book's notebook on the phone, then run `dump-notebook` | Yes | No |
+| Complete highlights for every downloaded book | `backup` → `export-db` → `auto` | Yes | Yes |
+| Personal-document highlights, or full book text | Open the book, then run `dump-pages` | Yes | Yes |
 
-Exporting your reading data from the Kindle iOS app directly hits three major roadblocks:
+First success: `./kindle_export/books_catalog.md` lists your books. Completed highlight text is written to `notes_full_markdown/`.
 
-1. **10% Publisher Clipping Limit**: Kindle's built-in "Export Notebook" truncates highlights once a book reaches its publisher clipping cap (typically ~10%).
-2. **Personal Document (PDOC / MOBI7) Placeholders**: Sideloaded or Send-to-Kindle books often show *"Tap to view highlight in book"* in the Notebook view and export **empty** highlight text in HTML.
-3. **Offsets-Only SQLite Databases**: iOS backups contain Kindle's SQLite databases (`BookData.sqlite`, `AnnotationStorage`), but modern KFX/MOBI7 books usually store only character/byte offsets (`ZRAWSTART` / `ZRAWEND`) rather than excerpt text—and Kindle excludes book binaries (`Library/eBooks/`) from iOS backups.
+## Output files
 
-**`kindle-ios-rescue`** solves all three with a lossless, local USB pipeline:
+The default export folder is `./kindle_export/`:
 
-| Feature | Kindle App Export | Screenshot + OCR | **kindle-ios-rescue** |
-| :--- | :---: | :---: | :---: |
-| Bypasses 10% clipping limit | ❌ Truncated | ✅ | ✅ **100% complete** |
-| Text accuracy | 100% | ~95% | ✅ **100% exact Unicode (zero OCR)** |
-| Works 100% offline over USB | Partial (email) | ✅ | ✅ **Fully local & offline** |
-| Handles PDOC / MOBI7 placeholders | ❌ Empty | Manual | ✅ **Auto-flip + exact byte-offset slicing** |
-| Exports full catalog & collections | ❌ | ❌ | ✅ **CSV + Markdown** |
-| Exports lossless full book text | ❌ | Slow | ✅ **Via XCUITest `pageDetails`** |
-| Jailbreak required | No | No | **No** |
+- `books_catalog.csv` / `books_catalog.md`: titles, authors, collections, purchase dates, highlight counts
+- `notes_all.csv` / `notes_all.json`: every highlight, note, and bookmark
+- `notes/*.md`: notes whose text is already stored in the local database
+- `notes_full_markdown/*.md`: completed highlight text
+- `books_text/*.md`: full book plain text (`dump-pages` only)
 
 ---
 
@@ -42,6 +47,14 @@ Exporting your reading data from the Kindle iOS app directly hits three major ro
 ---
 
 ## Installation
+
+If `uv` is not installed yet:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Open a new terminal and confirm `uv --version` prints a version.
 
 ```bash
 git clone https://github.com/yan-istart/kindle-ios-rescue.git
@@ -59,6 +72,8 @@ kindle-ios-rescue --help
 ```
 
 ---
+
+The commands below assume `kindle-ios-rescue` is on your `PATH`. With `uv`, prefix them with `uv run`.
 
 ## Quick Start
 
@@ -116,7 +131,50 @@ Auto-swipes through the book, reads lossless `pageDetails` text & UTF-8 byte off
 - `notes_full_markdown/<Title>__<ASIN>.md` (exact character-level sliced highlights)
 - `books_text/<Title>__<ASIN>.md` (reconstructed lossless plain text of the book)
 
+## Command summary
+
+| Command | Purpose | Needs Xcode |
+| --- | --- | :---: |
+| `doctor` | Check USB device, Developer Mode, Xcode, and signing Team ID | No |
+| `backup --out DIR` | Back up only the Kindle sandbox and unpack it | No |
+| `export-db --out DIR` | Export catalog, collections, and notes already stored in SQLite | No |
+| `dump-notebook --book TITLE --out DIR` | Capture the notebook currently open on the phone | No |
+| `auto --out DIR` | Unattended batch capture for downloaded books missing highlight text | Yes |
+| `dump-pages --book TITLE --asin ASIN --out DIR` | Auto-flip pages to export personal-document highlights and full book text | Yes |
+| `slice --book TITLE --asin ASIN --logs LOGS... --out DIR` | Rebuild highlight Markdown from previously captured page logs | No |
+| `import-html --html-dir DIR --out DIR` | Convert Kindle App HTML notebook exports to Markdown | No |
+
+## Why This Tool?
+
+Exporting your reading data from the Kindle iOS app directly hits three major roadblocks:
+
+1. **10% Publisher Clipping Limit**: Kindle's built-in "Export Notebook" truncates highlights once a book reaches its publisher clipping cap (typically ~10%).
+2. **Personal Document (PDOC / MOBI7) Placeholders**: Sideloaded or Send-to-Kindle books often show *"Tap to view highlight in book"* in the Notebook view and export **empty** highlight text in HTML.
+3. **Offsets-Only SQLite Databases**: iOS backups contain Kindle's SQLite databases (`BookData.sqlite`, `AnnotationStorage`), but modern KFX/MOBI7 books usually store only character/byte offsets (`ZRAWSTART` / `ZRAWEND`) rather than excerpt text—and Kindle excludes book binaries (`Library/eBooks/`) from iOS backups.
+
+**`kindle-ios-rescue`** solves all three with a lossless, local USB pipeline:
+
+| Feature | Kindle App Export | Screenshot + OCR | **kindle-ios-rescue** |
+| :--- | :---: | :---: | :---: |
+| Bypasses 10% clipping limit | ❌ Truncated | ✅ | ✅ **100% complete** |
+| Text accuracy | 100% | ~95% | ✅ **100% exact Unicode (zero OCR)** |
+| Works 100% offline over USB | Partial (email) | ✅ | ✅ **Fully local & offline** |
+| Handles PDOC / MOBI7 placeholders | ❌ Empty | Manual | ✅ **Auto-flip + exact byte-offset slicing** |
+| Exports full catalog & collections | ❌ | ❌ | ✅ **CSV + Markdown** |
+| Exports lossless full book text | ❌ | Slow | ✅ **Via XCUITest `pageDetails`** |
+| Jailbreak required | No | No | **No** |
+
 ---
+
+## FAQ
+
+- **Why are `.azw` / `.kfx` book files missing from the backup?** Kindle excludes book binaries from iOS backups. This tool reads on-screen `pageDetails` text instead.
+- **`No signing certificate` or Bundle ID conflict:** sign into Xcode with a free Apple ID, run `doctor` to get the Team ID, then pass a unique `--bundle-id` and `--team-id`.
+- **Which books cannot export body text offline?** Books that exist only in the cloud and were never downloaded, plus image-only PDF / comics with no text layer.
+- **Does this change Kindle data on the phone?** No. Backup and notebook capture are read-only; page capture only searches, opens, and swipes.
+- **`doctor` cannot find the iPhone:** unlock the phone, accept Trust This Computer, and retry. If it still fails, try another cable or USB port.
+- **Encrypted local backups are enabled in Finder:** turn that option off temporarily, run `backup`, then restore the setting if you want.
+- **`dump-notebook` captures nothing:** enable Developer Mode and leave Kindle on that book's Notebook page. `--asin` is optional and mainly used in the output filename; look it up in `books_catalog.md`.
 
 ## Support
 
