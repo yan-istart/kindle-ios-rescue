@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+uv.lock
+dist/
+build/
+
+# Exported user data & logs (NEVER commit personal library/notes!)
+export/
+kindle_export/
+backup/
+extracted_sandbox/
+*.log
+*.jsonl
+*.raw.json
+
+# macOS / Xcode
+.DS_Store
+DerivedData/
+*.xcuserdata/
+xcuserdata/
+*.xcuserstate

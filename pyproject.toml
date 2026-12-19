@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling>=1.24.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kindle-ios-rescue"
+version = "0.1.0"
+description = "Offline lossless rescue tool for Kindle iOS library catalog, highlights, notes, and full book text over USB (no OCR, bypasses 10% clipping limit)."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+  { name = "yan-istart" }
+]
+keywords = [
+  "kindle",
+  "kindle-highlights",
+  "kindle-notes",
+  "ios",
+  "iphone",
+  "ebook",
+  "markdown",
+  "pymobiledevice3",
+  "xcuitest",
+  "accessibility",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Environment :: MacOS X",
+  "Intended Audience :: End Users/Desktop",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: MacOS :: MacOS X",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Utilities",
+]
+dependencies = [
+  "pymobiledevice3>=11.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/yan-istart/kindle-ios-rescue"
+Repository = "https://github.com/yan-istart/kindle-ios-rescue"
+Issues = "https://github.com/yan-istart/kindle-ios-rescue/issues"
+
+[project.scripts]
+kindle-ios-rescue = "kindle_ios_rescue.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kindle_ios_rescue"]
+
+[tool.hatch.build.targets.wheel.shared-data]
+"xcode" = "share/kindle-ios-rescue/xcode"
