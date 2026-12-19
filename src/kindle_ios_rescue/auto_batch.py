@@ -171,6 +171,29 @@ def run_auto_batch(
                 summary.append((asin, title, 0, expected, "NEEDS_DUMP_PAGES"))
             continue
 
+        # If forward scan wrapped early (Kindle UICollectionView focus bug on some long books),
+        # fast-scroll to bottom (100%) and reverse-scan upward from the last highlight to merge!
+        if cnt < expected:
+            print(f"  [3] 正向扫描提前回卷 ({cnt}/{expected})，自动滑到底部执行反向补全...", flush=True)
+            run_xcuitest(
+                "testScrollNotebookDown",
+                {"KINDLE_TARGET_PCT": "100"},
+                udid=udid,
+                xcode_project=proj,
+            )
+            asyncio.run(
+                dump_foreground_notebook(
+                    book_name=dump_title,
+                    out_dir=out_dir,
+                    asin=asin,
+                    udid=udid,
+                    merge=True,
+                    reverse=True,
+                )
+            )
+            cnt, _ = current_md_status(out_dir, asin)
+            print(f"  [3] 反向补全后: {cnt}/{expected}", flush=True)
+
         status = "COMPLETE" if cnt >= expected else f"PARTIAL({cnt}/{expected})"
         summary.append((asin, title, cnt, expected, status))
 

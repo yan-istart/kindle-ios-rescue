@@ -261,31 +261,62 @@ final class KindleGrabUITests: XCTestCase {
         fflush(stdout)
     }
 
-    /// Smooth-scroll the currently open Notebook view downward by `KINDLE_SCROLLS` drags.
+    /// Smooth-scroll the currently open Notebook view downward by `KINDLE_SCROLLS` drags,
+    /// or until `KINDLE_TARGET_PCT` (1..100) is reached.
     func testScrollNotebookDown() throws {
         let env = ProcessInfo.processInfo.environment
         let scrolls = Int(env["KINDLE_SCROLLS"] ?? "") ?? 4
+        let targetPct = Int(env["KINDLE_TARGET_PCT"] ?? "") ?? 0
 
         let kindle = XCUIApplication(bundleIdentifier: kindleBundleId)
         kindle.activate()
         usleep(300_000)
 
         let dragStart = kindle.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.80))
-        let dragEnd = kindle.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.20))
+        let dragEnd = kindle.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.18))
+
+        func readPct() -> (Int, String) {
+            if let root = try? kindle.snapshot(),
+               let sb = findNode(root, pred: {
+                   $0.label.contains("垂直滚动条") || $0.label.lowercased().contains("vertical scroll bar")
+               }) {
+                let s = (sb.value as? String) ?? ""
+                let digits = s.filter { $0.isNumber }
+                return (Int(digits) ?? -1, s)
+            }
+            return (-1, "")
+        }
+
+        if targetPct > 0 {
+            var cur = readPct()
+            var steps = 0
+            while cur.0 < targetPct && cur.0 < 100 && steps < 60 {
+                let gap = targetPct - max(0, cur.0)
+                let burst = gap > 20 ? 3 : (gap > 8 ? 2 : 1)
+                for _ in 0..<burst {
+                    dragStart.press(forDuration: 0.02, thenDragTo: dragEnd, withVelocity: .fast, thenHoldForDuration: 0.0)
+                    usleep(140_000)
+                    steps += 1
+                }
+                usleep(180_000)
+                let next = readPct()
+                if next.0 == cur.0 && next.0 >= 98 {
+                    cur = next
+                    break
+                }
+                cur = next
+            }
+            print("KINDLE_SCROLL_OK:\(cur.1)")
+            fflush(stdout)
+            return
+        }
 
         for _ in 0..<scrolls {
-            dragStart.press(forDuration: 0.04, thenDragTo: dragEnd, withVelocity: .default, thenHoldForDuration: 0.06)
-            usleep(250_000)
+            dragStart.press(forDuration: 0.02, thenDragTo: dragEnd, withVelocity: .fast, thenHoldForDuration: 0.0)
+            usleep(120_000)
         }
 
-        var pct = ""
-        if let root = try? kindle.snapshot(),
-           let sb = findNode(root, pred: {
-               $0.label.contains("垂直滚动条") || $0.label.lowercased().contains("vertical scroll bar")
-           }) {
-            pct = (sb.value as? String) ?? ""
-        }
-        print("KINDLE_SCROLL_OK:\(pct)")
+        print("KINDLE_SCROLL_OK:\(readPct().1)")
         fflush(stdout)
     }
 
